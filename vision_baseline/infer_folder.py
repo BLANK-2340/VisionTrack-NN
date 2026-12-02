@@ -6,9 +6,10 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
 
 from .abstention import AbstentionPolicy, policy_from_record, policy_record
+from .atomic_file import atomic_write_bytes
 from .checkpoint import loads_model
 from .pgm import load_pgm
 from .ranking import rank_probabilities
@@ -110,7 +111,8 @@ def infer_folder(checkpoint: str | Path, folder: str | Path, policy: AbstentionP
     }
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *,
+         _write: Callable[[str | Path, bytes], None] = atomic_write_bytes) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint", type=Path, help="VTNN checkpoint")
     parser.add_argument("folder", type=Path, help="flat folder of PGM images")
@@ -124,11 +126,12 @@ def main(argv: list[str] | None = None) -> int:
         policy = load_policy(arguments.policy)
         report = infer_folder(arguments.checkpoint, arguments.folder, policy,
                               arguments.labels, arguments.temperature)
+        encoded = (json.dumps(report, allow_nan=False, indent=2, sort_keys=True) +
+                   "\n").encode("utf-8")
+        arguments.output.parent.mkdir(parents=True, exist_ok=True)
+        _write(arguments.output, encoded)
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    arguments.output.parent.mkdir(parents=True, exist_ok=True)
-    arguments.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n",
-                                encoding="utf-8")
     print(f"output={arguments.output} samples={report['samples']} "
           f"accepted={report['accepted']} abstained={report['abstained']} "
           f"coverage={report['coverage']:.6f}")

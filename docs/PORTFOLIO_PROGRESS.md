@@ -1,5 +1,32 @@
 # Portfolio continuity
 
+## December 2, 2026 — atomic folder-inference reports
+
+Started from public main d18970ecaafde8e489ec30832e5e33211c4fde73, no open
+PRs. Read latest continuity: checkpoint and policy-audit atomic publication
+already complete, folder inference was the next unfinished milestone.
+
+Route canonical finite JSON through the existing exclusive same-directory byte
+publisher before printing success. Preserve report schema, inference math,
+thresholds, default prediction path, checkpoint bytes, original main.py and all
+recorded Fashion-MNIST artifacts. Add four CLI test groups: exact canonical bytes,
+overwrite/new parent, replacement/fsync failures, regular/dangling-link temporary
+collisions, invalid report/nonfinite serialization and no premature success.
+Foreign entries and existing report bytes must remain unchanged on failure.
+
+Before publication run full warning-strict tests, saved-result validation, syntax,
+clean committed-archive showcase and final diff. Actual results and remote commit
+are recorded in automation continuity after verification. No new model-quality
+or benchmark measurements. File fsync is not parent-directory crash durability;
+no locking, transaction or adversarial-directory guarantee is added.
+
+November final December1 deadline missed: 4/5 bounded complete, CUDA compilation,
+device correctness, device sanitizers and GPU measurements pending actual free
+compatible hardware. December conformal public showcase accepted December1;
+this maintenance does not replace the missing CUDA gate. Next maintain accepted
+public demos and inspect actual robustness issues, without rebuilding completed
+atomic publication or expanding auxiliary evidence tooling for quotas.
+
 ## November 12, 2026 — atomic policy-audit publication (Asia/Kolkata)
 
 Started from public `main` at
