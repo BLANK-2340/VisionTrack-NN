@@ -15,6 +15,78 @@ from vision_baseline.pgm import loads_pgm
 
 
 class CheckpointTests(unittest.TestCase):
+    @staticmethod
+    def with_metadata(encoded, text):
+        # Independent wire fixture: replace metadata and recompute a VALID
+        # checksum, so rejection cannot be attributed to checksum corruption.
+        old_size = struct.unpack_from("<I", encoded, 8)[0]
+        replacement = text.encode("ascii")
+        body = encoded[:8] + struct.pack("<I", len(replacement)) + replacement + encoded[12+old_size:-32]
+        return body + hashlib.sha256(body).digest()
+
+    def test_strict_metadata_version_type(self):
+        encoded = dumps_model(TinyConvNet(seed=19))
+        size = struct.unpack_from("<I", encoded, 8)[0]
+        original = json.loads(encoded[12:12+size])
+        for version in (True, False, 1.0, "1", None, [], {}):
+            changed = dict(original, version=version)
+            with self.subTest(version=version):
+                with self.assertRaises(ValueError):
+                    loads_model(self.with_metadata(encoded, json.dumps(changed)))
+
+    def test_duplicate_unknown_and_nonfinite_metadata(self):
+        encoded = dumps_model(TinyConvNet(seed=20))
+        size = struct.unpack_from("<I", encoded, 8)[0]
+        text = encoded[12:12+size].decode("ascii")
+        cases = [text[:-1]+',"version":1}',
+                 '{"version":99,'+text[1:],
+                 text[:-1]+',"unrecognized":0}',
+                 text[:-1]+',"unrecognized":NaN}',
+                 text[:-1]+',"unrecognized":Infinity}',
+                 text.replace('"dtype":"<f8"', '"dtype":"wrong","dtype":"<f8"'),
+                 text.replace('"arrays":', '"arrays":[],"arrays":')]
+        for replacement in cases:
+            with self.subTest(replacement=replacement[:100]):
+                malformed = self.with_metadata(encoded, replacement)
+                self.assertEqual(hashlib.sha256(malformed[:-32]).digest(), malformed[-32:])
+                with self.assertRaises(ValueError):
+                    loads_model(malformed)
+
+    def test_invalid_metadata_rejected_before_model_construction(self):
+        from unittest import mock
+        encoded = dumps_model(TinyConvNet(seed=21))
+        # Deep JSON is bounded by metadata bytes, but can exceed parser recursion.
+        deep = '{"nested":'+('['*1100)+'0'+(']'*1100)+'}'
+        for text in (deep, '[]', 'null', '{"version":true}'):
+            with self.subTest(prefix=text[:30]):
+                with mock.patch("vision_baseline.checkpoint.TinyConvNet") as constructor:
+                    with self.assertRaises(ValueError):
+                        loads_model(self.with_metadata(encoded, text))
+                    constructor.assert_not_called()
+
+    def test_valid_metadata_formatting_and_exact_wire_compatibility(self):
+        for channels, classes, seed in ((1, 2, 31), (3, 4, 32), (8, 3, 33)):
+            model = TinyConvNet(channels=channels, classes=classes, seed=seed)
+            model.bias[0] = -0.0
+            encoded = dumps_model(model)
+            size = struct.unpack_from("<I", encoded, 8)[0]
+            metadata = json.loads(encoded[12:12+size])
+            for key in metadata:
+                missing = dict(metadata)
+                del missing[key]
+                with self.assertRaises(ValueError):
+                    loads_model(self.with_metadata(encoded, json.dumps(missing)))
+            # Whitespace and key ordering are legal; duplicate or extra fields
+            # are not. Loading a legal noncanonical encoding reserializes exactly.
+            reordered = dict(reversed(list(metadata.items())))
+            restored = loads_model(self.with_metadata(encoded, json.dumps(reordered, indent=2)))
+            self.assertEqual(dumps_model(restored), encoded)
+            self.assertTrue(np.signbit(restored.bias[0]))
+            for name, parameter in model.parameters().items():
+                np.testing.assert_array_equal(restored.parameters()[name], parameter)
+            images = np.random.default_rng(seed).random((3, 6, 7))
+            np.testing.assert_array_equal(restored.predict(images), model.predict(images))
+
     def test_checkpoint_is_deterministic_and_exact(self):
         model = TinyConvNet(channels=4, classes=3, seed=23)
         first = dumps_model(model)

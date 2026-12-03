@@ -49,6 +49,15 @@ Expected final inference line:
 class_index=0 label=vertical height=12 width=12
 ```
 
+The loader requires exactly the version-1 metadata fields `version`,
+`architecture`, `dtype` and `arrays`. Version must be a JSON integer, not a
+boolean or floating-point equivalent. Duplicate object keys, non-finite JSON
+constants and extra/missing fields are rejected; malformed or excessively nested
+JSON raises `ValueError` before model construction. Legal whitespace and key
+ordering variations remain accepted. The checksum detects content corruption,
+not authenticity: a correctly recomputed checksum does not make malformed
+metadata valid. These checks do not make the loader a hostile-input sandbox.
+
 The version-1 `VTNNCHK` format stores canonical JSON metadata followed by fixed
 little-endian float64 arrays in `kernel`, `conv_bias`, `weight`, `bias`
 order and a SHA-256 checksum. Identical models produce identical bytes. Loading

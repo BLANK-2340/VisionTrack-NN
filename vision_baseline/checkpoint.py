@@ -21,6 +21,19 @@ MAX_FILE_BYTES = 8 * MAX_PARAMETER_COUNT + MAX_METADATA_BYTES + 64
 _ORDER = ("kernel", "conv_bias", "weight", "bias")
 
 
+def _unique_metadata(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate checkpoint metadata key: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_metadata_constant(value: str) -> None:
+    raise ValueError(f"non-finite checkpoint metadata value: {value}")
+
+
 def _shape_size(shape: tuple[int, ...]) -> int:
     size = 1
     for dimension in shape:
@@ -84,10 +97,14 @@ def loads_model(data: bytes | bytearray | memoryview) -> TinyConvNet:
     if metadata_end + 32 > len(raw):
         raise ValueError("truncated checkpoint metadata")
     try:
-        metadata = json.loads(raw[metadata_start:metadata_end].decode("ascii"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        metadata = json.loads(raw[metadata_start:metadata_end].decode("ascii"),
+                              object_pairs_hook=_unique_metadata,
+                              parse_constant=_reject_metadata_constant)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as error:
         raise ValueError("invalid checkpoint metadata") from error
-    if not isinstance(metadata, dict) or metadata.get("version") != VERSION:
+    if not isinstance(metadata, dict) or set(metadata) != {"version", "architecture", "dtype", "arrays"}:
+        raise ValueError("invalid checkpoint metadata fields")
+    if type(metadata["version"]) is not int or metadata["version"] != VERSION:
         raise ValueError("unsupported checkpoint version")
     if metadata.get("architecture") != "conv3x3-relu-gap-linear" or metadata.get("dtype") != "<f8":
         raise ValueError("unsupported checkpoint architecture or dtype")

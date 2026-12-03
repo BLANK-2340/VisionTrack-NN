@@ -1,5 +1,36 @@
 # Portfolio continuity
 
+## December 3, 2026 — strict checkpoint metadata parsing
+
+Read current main 145ba66c6f8f2cae6c789b0298ae1ce4d19a6e8c, instructions,
+files, recent commits and open PRs (none). Atomic folder publication is complete
+and is not rebuilt. Targeted malformed-checkpoint tests failed against the old
+loader: nine checksum-valid cases were accepted, including boolean/float version
+values, duplicate keys and ignored unknown/nonfinite metadata.
+
+Require the exact four version-1 fields and actual integer version, reject JSON
+duplicate keys/nonfinite constants, and normalize JSON recursion errors to
+ValueError. Retain existing shape/resource/checksum/numeric validation. Four new
+test groups independently replace metadata and recompute a valid wire checksum;
+cover type/schema/duplicate cases, construction isolation, and legal whitespace/
+key-order compatibility across three model shapes. Verify exact parameters,
+negative zero, predictions and canonical reserialization for valid inputs.
+
+Original main.py, serializers, models, fixed evaluation protocols, recorded
+results and public demos are unchanged. The stricter loader intentionally rejects
+previously tolerated malformed metadata; no format-version bump or new wire
+encoding. Hashes are not authentication, and this remains an educational bounded
+loader, not a hostile-input sandbox. No new model-quality or performance result.
+
+Before publication run full warning-strict suite, four saved-artifact validators,
+syntax, clean committed-archive showcase, final diff and verify remote tree/bytes.
+Actual publication and check results belong in automation continuity.
+November remains 4/5 complete with December1 deadline missed; CUDA compilation,
+device correctness/sanitizers/benchmarks remain pending actual compatible free
+execution. December conformal showcase accepted December1, not a CUDA replacement.
+Next inspect another real boundary issue or maintain accepted demos; no forced
+quota commit or further December repository.
+
 ## December 2, 2026 — atomic folder-inference reports
 
 Started from public main d18970ecaafde8e489ec30832e5e33211c4fde73, no open
